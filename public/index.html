@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Usuarios - API REST</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        .card {
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            margin-bottom: 1.5rem;
+        }
+        .table-responsive {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .alert {
+            margin-top: 1rem;
+        }
+        .btn-action {
+            margin: 0 2px;
+        }
+        .form-label {
+            font-weight: 500;
+        }
+        .loading {
+            display: none;
+        }
+        .loading.show {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="mb-4">
+                    <i class="bi bi-people-fill"></i> Gestión de Usuarios
+                </h1>
+            </div>
+        </div>
+
+        <!-- Alertas -->
+        <div id="alertContainer"></div>
+
+        <div class="row">
+            <!-- Formulario -->
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-person-plus"></i> 
+                            <span id="formTitle">Nuevo Usuario</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="usuarioForm">
+                            <input type="hidden" id="usuarioId" name="id">
+                            
+                            <div class="mb-3">
+                                <label for="nombre" class="form-label">Nombre *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="apellido" class="form-label">Apellido *</label>
+                                <input type="text" class="form-control" id="apellido" name="apellido" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                                <div class="invalid-feedback"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="edad" class="form-label">Edad</label>
+                                <input type="number" class="form-control" id="edad" name="edad" min="0" max="150">
+                                <div class="form-text">Opcional: entre 0 y 150 años</div>
+                                <div class="invalid-feedback"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="activo" name="activo" checked>
+                                    <label class="form-check-label" for="activo">
+                                        Usuario activo
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary" id="submitBtn">
+                                    <span class="spinner-border spinner-border-sm loading" role="status" aria-hidden="true"></span>
+                                    <span id="submitText">Guardar Usuario</span>
+                                </button>
+                                <button type="button" class="btn btn-secondary" id="cancelBtn" style="display: none;" onclick="resetForm()">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Usuarios -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-ul"></i> Lista de Usuarios
+                        </h5>
+                        <button class="btn btn-light btn-sm" onclick="cargarUsuarios()">
+                            <i class="bi bi-arrow-clockwise"></i> Actualizar
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Apellido</th>
+                                        <th>Email</th>
+                                        <th>Edad</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usuariosTable">
+                                    <tr>
+                                        <td colspan="7" class="text-center">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Cargando...</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const API_URL = '/api/usuarios';
+        
+        // Cargar usuarios al iniciar
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarUsuarios();
+        });
+
+        // Manejar envío del formulario
+        document.getElementById('usuarioForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await guardarUsuario();
+        });
+
+        // Función para mostrar alertas
+        function mostrarAlerta(mensaje, tipo = 'success') {
+            const alertContainer = document.getElementById('alertContainer');
+            const alertId = 'alert-' + Date.now();
+            const alertHTML = `
+                <div id="${alertId}" class="alert alert-${tipo} alert-dismissible fade show" role="alert">
+                    ${mensaje}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+            alertContainer.innerHTML = alertHTML;
+            
+            // Auto-cerrar después de 5 segundos
+            setTimeout(() => {
+                const alert = document.getElementById(alertId);
+                if (alert) {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }
+            }, 5000);
+        }
+
+        // Función para cargar usuarios
+        async function cargarUsuarios() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                if (data.success) {
+                    mostrarUsuarios(data.data);
+                } else {
+                    mostrarAlerta('Error al cargar usuarios', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión con la API', 'danger');
+                document.getElementById('usuariosTable').innerHTML = 
+                    '<tr><td colspan="7" class="text-center text-danger">Error al cargar usuarios</td></tr>';
+            }
+        }
+
+        // Función para mostrar usuarios en la tabla
+        function mostrarUsuarios(usuarios) {
+            const tbody = document.getElementById('usuariosTable');
+            
+            if (usuarios.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No hay usuarios registrados</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = usuarios.map(usuario => `
+                <tr>
+                    <td>${usuario.id}</td>
+                    <td>${usuario.nombre}</td>
+                    <td>${usuario.apellido}</td>
+                    <td>${usuario.email}</td>
+                    <td>${usuario.edad || '-'}</td>
+                    <td>
+                        ${usuario.activo 
+                            ? '<span class="badge bg-success">Activo</span>' 
+                            : '<span class="badge bg-secondary">Inactivo</span>'}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-warning btn-action" onclick="editarUsuario(${usuario.id})" title="Editar">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger btn-action" onclick="eliminarUsuario(${usuario.id})" title="Eliminar">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Función para guardar usuario (crear o actualizar)
+        async function guardarUsuario() {
+            const form = document.getElementById('usuarioForm');
+            const formData = new FormData(form);
+            const usuarioId = document.getElementById('usuarioId').value;
+            
+            const usuario = {
+                nombre: formData.get('nombre'),
+                apellido: formData.get('apellido'),
+                email: formData.get('email'),
+                edad: formData.get('edad') ? parseInt(formData.get('edad')) : undefined,
+                activo: formData.get('activo') === 'on'
+            };
+
+            // Validación básica
+            if (!usuario.nombre || !usuario.apellido || !usuario.email) {
+                mostrarAlerta('Por favor complete todos los campos requeridos', 'warning');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            const submitText = document.getElementById('submitText');
+            const loading = submitBtn.querySelector('.loading');
+            
+            // Mostrar loading
+            submitBtn.disabled = true;
+            loading.classList.add('show');
+            submitText.textContent = usuarioId ? 'Actualizando...' : 'Guardando...';
+
+            try {
+                const url = usuarioId ? `${API_URL}/${usuarioId}` : API_URL;
+                const method = usuarioId ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(usuario)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    mostrarAlerta(
+                        usuarioId 
+                            ? 'Usuario actualizado exitosamente' 
+                            : 'Usuario creado exitosamente',
+                        'success'
+                    );
+                    form.reset();
+                    resetForm();
+                    cargarUsuarios();
+                } else {
+                    mostrarAlerta(data.message || data.error || 'Error al guardar usuario', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión con la API', 'danger');
+            } finally {
+                submitBtn.disabled = false;
+                loading.classList.remove('show');
+                submitText.textContent = 'Guardar Usuario';
+            }
+        }
+
+        // Función para editar usuario
+        async function editarUsuario(id) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`);
+                const data = await response.json();
+
+                if (data.success && data.data) {
+                    const usuario = data.data;
+                    
+                    document.getElementById('usuarioId').value = usuario.id;
+                    document.getElementById('nombre').value = usuario.nombre;
+                    document.getElementById('apellido').value = usuario.apellido;
+                    document.getElementById('email').value = usuario.email;
+                    document.getElementById('edad').value = usuario.edad || '';
+                    document.getElementById('activo').checked = usuario.activo !== false;
+                    
+                    document.getElementById('formTitle').textContent = 'Editar Usuario';
+                    document.getElementById('submitText').textContent = 'Actualizar Usuario';
+                    document.getElementById('cancelBtn').style.display = 'block';
+                    
+                    // Scroll al formulario
+                    document.querySelector('.col-lg-4').scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    mostrarAlerta('Usuario no encontrado', 'warning');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error al cargar usuario', 'danger');
+            }
+        }
+
+        // Función para eliminar usuario
+        async function eliminarUsuario(id) {
+            if (!confirm('¿Está seguro de que desea eliminar este usuario?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    mostrarAlerta('Usuario eliminado exitosamente', 'success');
+                    cargarUsuarios();
+                } else {
+                    mostrarAlerta(data.message || data.error || 'Error al eliminar usuario', 'danger');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarAlerta('Error de conexión con la API', 'danger');
+            }
+        }
+
+        // Función para resetear formulario
+        function resetForm() {
+            document.getElementById('usuarioForm').reset();
+            document.getElementById('usuarioId').value = '';
+            document.getElementById('formTitle').textContent = 'Nuevo Usuario';
+            document.getElementById('submitText').textContent = 'Guardar Usuario';
+            document.getElementById('cancelBtn').style.display = 'none';
+            document.getElementById('activo').checked = true;
+        }
+    </script>
+</body>
+</html>
+
